@@ -1119,6 +1119,71 @@ class NoteCastService : Service() {
         }
     }
 
+    fun importMidiFilesAndPlay(uris: List<Uri>) {
+        if (uris.isEmpty() || _state.value.importState.importing) return
+        val totalItems = uris.size
+        val startMessage = text(R.string.service_import_selected_items, totalItems)
+        AppEventLog.append(startMessage)
+        _state.update {
+            it.copy(
+                importState = ImportUiState(
+                    importing = true,
+                    processedItems = 0,
+                    totalItems = totalItems,
+                    message = startMessage
+                ),
+                lastMessage = startMessage
+            )
+        }
+        serviceScope.launch(libraryDispatcher) {
+            try {
+                val result = repository.importMidiOrZipBatch(uris)
+                val prepared = prepareLibrarySnapshot(result.snapshot)
+                val importedCount = result.importedItems.size
+                val message = if (importedCount == 0) {
+                    text(R.string.service_could_not_import_midi)
+                } else {
+                    text(R.string.service_import_midi_success, importedCount)
+                }
+                withContext(Dispatchers.Main) {
+                    publishLibrary(prepared, message)
+                    _state.update {
+                        it.copy(
+                            importState = ImportUiState(
+                                importing = false,
+                                processedItems = totalItems,
+                                totalItems = totalItems,
+                                importedFiles = importedCount,
+                                failedItems = result.failedItems,
+                                message = message
+                            )
+                        )
+                    }
+                    result.importedItems.lastOrNull()?.let { item -> playFile(item.id) }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                withContext(Dispatchers.Main) {
+                    val message = text(R.string.service_import_failed, error.message ?: text(R.string.service_import_failure_fallback))
+                    AppEventLog.append("External MIDI import failed: ${error.message ?: error::class.java.simpleName}")
+                    postMessage(message)
+                    _state.update {
+                        it.copy(
+                            importState = ImportUiState(
+                                importing = false,
+                                processedItems = 0,
+                                totalItems = totalItems,
+                                failedItems = 1,
+                                message = message
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     fun artworkFileFor(itemId: String): File? =
         _state.value.files.firstOrNull { it.id == itemId }?.let(repository::artworkFileFor)
 

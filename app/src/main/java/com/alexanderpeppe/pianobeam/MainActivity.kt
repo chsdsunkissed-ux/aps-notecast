@@ -232,12 +232,14 @@ class MainActivity : ComponentActivity() {
     private var service by mutableStateOf<NoteCastService?>(null)
     private lateinit var settingsStore: AppSettingsStore
     private var serviceBindingActive = false
+    private var pendingExternalMidiUris: List<Uri>? = null
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             val connectedService = (binder as NoteCastService.LocalBinder).service()
             service = connectedService
             setMediaController(connectedService.sessionController)
+            dispatchExternalMidiIntent()
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
@@ -250,6 +252,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         CrashReportStore.install(applicationContext)
         settingsStore = AppSettingsStore(this)
+        captureExternalMidiIntent(getIntent())
         val intent = Intent(this, NoteCastService::class.java)
         runCatching { startService(intent) }
         serviceBindingActive = bindService(intent, connection, BIND_AUTO_CREATE)
@@ -336,6 +339,29 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun captureExternalMidiIntent(intent: Intent?) {
+        if (intent == null || intent.action != Intent.ACTION_VIEW) return
+        if (intent.getBooleanExtra(ExternalMidiIntent.EXTRA_HANDLED, false)) return
+        val uris = ExternalMidiIntent.urisFrom(this, intent)
+        if (uris.isEmpty()) return
+        intent.putExtra(ExternalMidiIntent.EXTRA_HANDLED, true)
+        pendingExternalMidiUris = uris
+        dispatchExternalMidiIntent()
+    }
+
+    private fun dispatchExternalMidiIntent() {
+        val target = service ?: return
+        val uris = pendingExternalMidiUris ?: return
+        pendingExternalMidiUris = null
+        target.importMidiFilesAndPlay(uris)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        captureExternalMidiIntent(intent)
     }
 
     override fun onDestroy() {
