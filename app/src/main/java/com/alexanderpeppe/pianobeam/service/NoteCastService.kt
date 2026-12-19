@@ -1119,11 +1119,16 @@ class NoteCastService : Service() {
         }
     }
 
-    fun importMidiFilesAndPlay(uris: List<Uri>) {
-        if (uris.isEmpty() || _state.value.importState.importing) return
+    fun importExternalMidiAndPlay(sources: List<com.alexanderpeppe.pianobeam.ExternalMidiIntent.Source>) {
+        val uris = sources.map { it.uri }
+        if (uris.isEmpty()) return
+        if (_state.value.importState.importing) {
+            android.widget.Toast.makeText(this, "小乐：正在导入其他曲目，稍后再试", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
         val totalItems = uris.size
         val startMessage = text(R.string.service_import_selected_items, totalItems)
-        AppEventLog.append(startMessage)
+        AppEventLog.append("External MIDI handover: $totalItems item(s) [" + sources.joinToString { it.title } + "]")
         _state.update {
             it.copy(
                 importState = ImportUiState(
@@ -1135,6 +1140,11 @@ class NoteCastService : Service() {
                 lastMessage = startMessage
             )
         }
+        android.widget.Toast.makeText(
+            this,
+            "小乐：收到 ${sources.joinToString { "《${it.title}》" }}，导入中",
+            android.widget.Toast.LENGTH_SHORT
+        ).show()
         serviceScope.launch(libraryDispatcher) {
             try {
                 val result = repository.importMidiOrZipBatch(uris)
@@ -1159,7 +1169,25 @@ class NoteCastService : Service() {
                             )
                         )
                     }
-                    result.importedItems.lastOrNull()?.let { item -> playFile(item.id) }
+                    val item = result.importedItems.lastOrNull()
+                    if (item == null) {
+                        AppEventLog.append("External MIDI: nothing imported (failed=${result.failedItems})")
+                        android.widget.Toast.makeText(this@NoteCastService, "小乐：导入失败（$message）", android.widget.Toast.LENGTH_LONG).show()
+                        return@withContext
+                    }
+                    var waitedMs = 0L
+                    while ((midiInputPort == null || !_state.value.connection.connected) && waitedMs < 15_000L) {
+                        delay(500L)
+                        waitedMs += 500L
+                    }
+                    if (midiInputPort == null || !_state.value.connection.connected) {
+                        AppEventLog.append("External MIDI: imported ${item.title} but MIDI output not connected; autoplay skipped")
+                        android.widget.Toast.makeText(this@NoteCastService, "小乐：《${item.title}》已导入，但设备未连接，未自动播放", android.widget.Toast.LENGTH_LONG).show()
+                    } else {
+                        AppEventLog.append("External MIDI: playing ${item.title} (waited ${waitedMs}ms for connection)")
+                        android.widget.Toast.makeText(this@NoteCastService, "小乐：开始播放《${item.title}》", android.widget.Toast.LENGTH_SHORT).show()
+                        playFile(item.id)
+                    }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -1168,6 +1196,7 @@ class NoteCastService : Service() {
                     val message = text(R.string.service_import_failed, error.message ?: text(R.string.service_import_failure_fallback))
                     AppEventLog.append("External MIDI import failed: ${error.message ?: error::class.java.simpleName}")
                     postMessage(message)
+                    android.widget.Toast.makeText(this@NoteCastService, "小乐：导入出错 ${error.message ?: error::class.java.simpleName}", android.widget.Toast.LENGTH_LONG).show()
                     _state.update {
                         it.copy(
                             importState = ImportUiState(

@@ -232,7 +232,7 @@ class MainActivity : ComponentActivity() {
     private var service by mutableStateOf<NoteCastService?>(null)
     private lateinit var settingsStore: AppSettingsStore
     private var serviceBindingActive = false
-    private var pendingExternalMidiUris: List<Uri>? = null
+    private var pendingExternalMidi: List<ExternalMidiIntent.Source>? = null
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
@@ -344,18 +344,18 @@ class MainActivity : ComponentActivity() {
     private fun captureExternalMidiIntent(intent: Intent?) {
         if (intent == null || intent.action != Intent.ACTION_VIEW) return
         if (intent.getBooleanExtra(ExternalMidiIntent.EXTRA_HANDLED, false)) return
-        val uris = ExternalMidiIntent.urisFrom(this, intent)
-        if (uris.isEmpty()) return
+        val sources = ExternalMidiIntent.sourcesFrom(this, intent)
+        if (sources.isEmpty()) return
         intent.putExtra(ExternalMidiIntent.EXTRA_HANDLED, true)
-        pendingExternalMidiUris = uris
+        pendingExternalMidi = sources
         dispatchExternalMidiIntent()
     }
 
     private fun dispatchExternalMidiIntent() {
         val target = service ?: return
-        val uris = pendingExternalMidiUris ?: return
-        pendingExternalMidiUris = null
-        target.importMidiFilesAndPlay(uris)
+        val sources = pendingExternalMidi ?: return
+        pendingExternalMidi = null
+        target.importExternalMidiAndPlay(sources)
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -3,4 +3,8 @@
     <files-path
         name="midi"
         path="midi/" />
+    <!-- Hermes handover: staged external MIDI files live in cache/external/ -->
+    <cache-path
+        name="external"
+        path="external/" />
 </paths>
