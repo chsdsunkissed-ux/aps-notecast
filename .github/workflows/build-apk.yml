@@ -25,7 +25,17 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Decode signing keystore
+        env:
+          NOTCAST_KEYSTORE_B64: ${{ secrets.NOTCAST_KEYSTORE_B64 }}
+        run: echo "$NOTCAST_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/hermes-notecast.jks"
+
       - name: Assemble debug APK
+        env:
+          NOTCAST_KEYSTORE_FILE: ${{ runner.temp }}/hermes-notecast.jks
+          NOTCAST_KEYSTORE_PASSWORD: ${{ secrets.NOTCAST_KEYSTORE_PASSWORD }}
+          NOTCAST_KEY_ALIAS: ${{ secrets.NOTCAST_KEY_ALIAS }}
+          NOTCAST_KEY_PASSWORD: ${{ secrets.NOTCAST_KEY_PASSWORD }}
         run: bash ./gradlew --no-daemon assembleDebug
 
       - uses: actions/upload-artifact@v4

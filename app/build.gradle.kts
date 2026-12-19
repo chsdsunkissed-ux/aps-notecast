@@ -25,8 +25,8 @@ android {
         applicationId = "com.alexanderpeppe.notecast"
         minSdk = 26
         targetSdk = 36
-        versionCode = 20
-        versionName = "0.1.16"
+        versionCode = 21
+        versionName = "0.1.16-hermes"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -36,7 +36,23 @@ android {
         buildConfigField("String", "BUG_REPORT_SECRET", noteCastBugReportSecret.get().asBuildConfigString())
     }
 
+    signingConfigs {
+        create("hermes") {
+            // Stable signing for Hermes automation builds; CI injects these from GitHub Secrets.
+            val keystoreFile = System.getenv("NOTCAST_KEYSTORE_FILE")
+            if (keystoreFile != null) {
+                storeFile = file(keystoreFile)
+                storePassword = System.getenv("NOTCAST_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("NOTCAST_KEY_ALIAS")
+                keyPassword = System.getenv("NOTCAST_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("hermes")
+        }
         create("hardwareTest") {
             initWith(getByName("debug"))
             applicationIdSuffix = ".hardware"
