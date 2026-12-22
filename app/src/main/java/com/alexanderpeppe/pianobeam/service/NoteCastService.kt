@@ -155,7 +155,12 @@ class NoteCastService : Service() {
         private const val ROLL_SUSTAIN_NOTE = 18
         private const val PEDAL_BINARY_ON_THRESHOLD = 64
         private const val SCHEDULE_AHEAD_NS = 45_000_000L
-        private const val NOTE_SCHEDULE_AHEAD_NS = 25_000_000L   // hermes-autoplay: notes queued 25 ms ahead, stamped at target time
+        // hermes-autoplay: notes are queued ahead and stamped at their target time so the platform
+        // MIDI scheduler (BLE-MIDI driver thread) fires them on time instead of at loop wake jitter.
+        // L = (J_app 30 + J_sched 2 + J_ble[CI 15 + stack 3]) * 1.2 ≈ 60 ms  (scripts/链路延迟预算.py;
+        // J_ble = 1 ms if the adapter re-times by BLE-MIDI timestamps → L = 40 ms). Constant latency
+        // (piano DELAY IN 500 ms etc.) is irrelevant to tempo; only jitter matters.
+        private const val NOTE_SCHEDULE_AHEAD_NS = 60_000_000L
         private const val START_DELAY_NS = 160_000_000L
         private const val PROGRESS_POST_INTERVAL_NS = 500_000_000L
         private const val MAX_TRACKED_NOTE_STACK = 127

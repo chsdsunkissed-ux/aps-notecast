@@ -25,8 +25,8 @@ android {
         applicationId = "com.alexanderpeppe.notecast"
         minSdk = 26
         targetSdk = 36
-        versionCode = 22
-        versionName = "0.1.17-hermes"
+        versionCode = 23
+        versionName = "0.1.18-hermes"
 
         vectorDrawables {
             useSupportLibrary = true
