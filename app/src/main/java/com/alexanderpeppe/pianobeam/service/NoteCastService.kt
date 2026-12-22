@@ -155,6 +155,7 @@ class NoteCastService : Service() {
         private const val ROLL_SUSTAIN_NOTE = 18
         private const val PEDAL_BINARY_ON_THRESHOLD = 64
         private const val SCHEDULE_AHEAD_NS = 45_000_000L
+        private const val NOTE_SCHEDULE_AHEAD_NS = 25_000_000L   // hermes-autoplay: notes queued 25 ms ahead, stamped at target time
         private const val START_DELAY_NS = 160_000_000L
         private const val PROGRESS_POST_INTERVAL_NS = 500_000_000L
         private const val MAX_TRACKED_NOTE_STACK = 127
@@ -4246,7 +4247,10 @@ class NoteCastService : Service() {
         // A reset changes source/routing state too; process it at its playback time.
         if (MidiSystemReset.fromMessage(data) != null) return 0L
         val status = data[0].toInt() and 0xFF
-        return if (status in 0x80..0xEF) 0L else SCHEDULE_AHEAD_NS
+        // Channel messages (notes, pedals) are queued slightly ahead and stamped with their
+        // target time, so the platform MIDI scheduler (e.g. the BLE-MIDI driver thread) fires
+        // them on time instead of at this loop's wake-up jitter (0-20 ms). hermes-autoplay.
+        return if (status in 0x80..0xEF) NOTE_SCHEDULE_AHEAD_NS else SCHEDULE_AHEAD_NS
     }
 
     private fun sendPlaybackMidiData(data: ByteArray, timestampNs: Long): Boolean {
