@@ -1190,9 +1190,16 @@ class NoteCastService : Service() {
                         AppEventLog.append("External MIDI: imported ${item.title} but MIDI output not connected; autoplay skipped")
                         android.widget.Toast.makeText(this@NoteCastService, "小乐：《${item.title}》已导入，但设备未连接，未自动播放", android.widget.Toast.LENGTH_LONG).show()
                     } else {
-                        AppEventLog.append("External MIDI: playing ${item.title} (waited ${waitedMs}ms for connection)")
-                        android.widget.Toast.makeText(this@NoteCastService, "小乐：开始播放《${item.title}》", android.widget.Toast.LENGTH_SHORT).show()
-                        playFile(item.id)
+                        val createdPlaylist = result.createdPlaylists.lastOrNull()
+                        if (createdPlaylist != null && libraryPlaylistsById.containsKey(createdPlaylist.id)) {
+                            AppEventLog.append("External MIDI: playing playlist ${createdPlaylist.name} (${createdPlaylist.itemIds.size} items in order, waited ${waitedMs}ms for connection)")
+                            android.widget.Toast.makeText(this@NoteCastService, "小乐：播放列表《${createdPlaylist.name}》共 ${createdPlaylist.itemIds.size} 首，按序连播", android.widget.Toast.LENGTH_LONG).show()
+                            playPlaylist(createdPlaylist.id, shuffled = false)
+                        } else {
+                            AppEventLog.append("External MIDI: playing ${item.title} (waited ${waitedMs}ms for connection)")
+                            android.widget.Toast.makeText(this@NoteCastService, "小乐：开始播放《${item.title}》", android.widget.Toast.LENGTH_SHORT).show()
+                            playFile(item.id)
+                        }
                     }
                 }
             } catch (cancelled: CancellationException) {
