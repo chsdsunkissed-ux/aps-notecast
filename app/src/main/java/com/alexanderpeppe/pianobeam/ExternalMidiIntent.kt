@@ -79,7 +79,8 @@ object ExternalMidiIntent {
         val dir = File(context.cacheDir, STAGE_DIR).apply { mkdirs() }
         val now = System.currentTimeMillis()
         dir.listFiles()?.filter { now - it.lastModified() > STAGE_MAX_AGE_MS }?.forEach { it.delete() }
-        val file = File(dir, "$safeTitle.mid")
+        val isZipPayload = bytes.size >= 2 && bytes[0] == 0x50.toByte() && bytes[1] == 0x4B.toByte()
+        val file = File(dir, if (isZipPayload) "$safeTitle.zip" else "$safeTitle.mid")
         file.writeBytes(bytes)
         file.setLastModified(now)
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
